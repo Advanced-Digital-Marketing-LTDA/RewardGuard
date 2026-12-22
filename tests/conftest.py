@@ -11,6 +11,13 @@ import pytest
 FIXTURE = Path(__file__).parent / "fixtures" / "sample"
 
 
+@pytest.fixture(autouse=True)
+def no_inherited_ci_event(monkeypatch):
+    """In CI the runner's own event would reach the code under test, which then looks up a pull request on GitHub.
+    A test that needs an event sets its own."""
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+
+
 def sh(cwd, *cmd):
     return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout
 
