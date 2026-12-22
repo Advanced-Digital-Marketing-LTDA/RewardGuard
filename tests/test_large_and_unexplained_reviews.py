@@ -20,7 +20,11 @@ class Jev:
         out = {}
         for key in questions:
             if key == 'overclaim':
-                out[key] = max([.1, *(p for text, p in self.overclaim.items() if text in state)])
+                found = [p for text, p in self.overclaim.items() if text in state]
+                for problem in found:
+                    if isinstance(problem, Exception):
+                        raise problem
+                out[key] = max([.1, *found])
             elif key.startswith('confirm_'):
                 if isinstance(self.confirm, Exception):
                     raise self.confirm
@@ -104,6 +108,19 @@ def test_the_strongest_contradiction_in_any_part_is_reported_once(history, stron
     assert status == 'failed'
     [finding] = [f for f in result.findings if f.rule == 'DESCRIPTION_OVERCLAIM']
     assert finding.probability == .9
+
+
+@pytest.mark.parametrize('failing', NAMES)
+def test_a_failed_part_keeps_what_the_other_parts_found(history, failing):
+    repo, base, _, _ = history
+    head = commit(repo, {f'{name}.py': module(name, 200) for name in NAMES})
+    jev = Jev(overclaim={f'+{name}_0 = 0': RewardGuardError('Jev is down') if name == failing else .9 for name in NAMES})
+    result, status = review(repo, base, head, jev, limit=4500)
+    assert status == 'error'
+    assert len([error for error in result.errors if 'Jev is down' in error]) == 1
+    [finding] = [f for f in result.findings if f.rule == 'DESCRIPTION_OVERCLAIM']
+    assert finding.probability == .9
+    assert not any(row.get('rule') == 'DESCRIPTION_OVERCLAIM' and row['status'] == 'evaluated' for row in result.coverage)
 
 
 def test_a_single_file_too_large_for_one_call_leaves_the_review_incomplete(history):

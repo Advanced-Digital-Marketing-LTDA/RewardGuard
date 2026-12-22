@@ -532,11 +532,18 @@ class DiffTooLarge(Exception):
 
 
 def _description_check(cfg: Config, chunks: list[Chunk], description: str, client: JevClient,
-                       left_out: list[str]) -> Flagged | None:
+                       left_out: list[str], errors: list[str]) -> Flagged | None:
     """Asks whether the PR description claims work the whole diff doesn't contain. A diff too large for one call is
-    asked about in parts, and the strongest answer counts."""
-    answers = [(client.ask(state, {"overclaim": OVERCLAIM + EVIDENCE_NOTE})["overclaim"], state)
-               for state in _description_parts(cfg, chunks, description.strip(), left_out)]
+    asked about in parts, and the strongest answer counts. A part that fails adds to `errors`, and the other parts
+    still count."""
+    answers = []
+    for state in _description_parts(cfg, chunks, description.strip(), left_out):
+        try:
+            answers.append((client.ask(state, {"overclaim": OVERCLAIM + EVIDENCE_NOTE})["overclaim"], state))
+        except RewardGuardError as error:
+            errors.append(f"Description overclaim: {error}")
+    if not answers:
+        return None
     p, state = max(answers)
     f = _finding(cfg, "DESCRIPTION_OVERCLAIM", p, "Jev: " + SUMMARY["DESCRIPTION_OVERCLAIM"])
     return (state, [f], {"DESCRIPTION_OVERCLAIM": OVERCLAIM}, {}) if f else None
@@ -777,8 +784,10 @@ def run(repo: str, base: str, head: str, cfg: Config, changed, kinds, descriptio
                 else:
                     complete = False
             if complete:
-                desc = _description_check(cfg, overclaim_chunks, description, client, left_out)
-                coverage.append({'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'})
+                before_errors = len(errors)
+                desc = _description_check(cfg, overclaim_chunks, description, client, left_out, errors)
+                if len(errors) == before_errors:
+                    coverage.append({'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'})
                 if desc:
                     findings.extend(desc[1])
                     flagged.append(desc)
