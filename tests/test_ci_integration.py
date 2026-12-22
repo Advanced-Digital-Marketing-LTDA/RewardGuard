@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 import pytest
-from rewardguard import cli, config, gitops, judge, report
+from rewardguard import cli, config, gitops, judge, report, static_checks
 from rewardguard.models import Finding, Report, RewardGuardError
 
 
@@ -359,3 +359,63 @@ def test_test_transport_policy_is_explicit_not_environment(history, monkeypatch,
     data = json.loads(output.read_text())
     assert code == (2 if require_artifact else 0)
     assert data['errors'] == (['Test policy requires --test-artifact with authenticated origin'] if require_artifact else [])
+
+
+class RecordingJev:
+    def __init__(self):
+        self.calls = []
+
+    def ask(self, state, questions):
+        self.calls.append((state, questions))
+        return {k: .1 for k in questions}
+
+    def overclaim_states(self):
+        return [state for state, questions in self.calls if 'overclaim' in questions]
+
+
+def review(repo, base, head):
+    changed = gitops.changed_files(str(repo), base, head)
+    cfg = config.parse('run_tests=false')
+    jev = RecordingJev()
+    kinds = {cf.path: static_checks.classify(cf.path, cfg) for cf in changed}
+    result = judge.run(str(repo), base, head, cfg, changed, kinds, 'Update the value', jev, object())
+    return jev, result, report.status(Report(code={'coverage': result.coverage}))
+
+
+def test_an_excluded_file_does_not_make_the_review_incomplete(history):
+    repo, base, _, _ = history
+    (repo/'package-lock.json').write_text('{"locked": "only-in-the-lockfile"}\n')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'lock')
+    jev, result, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'passed'
+    assert {'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'} in result.coverage
+    [state] = jev.overclaim_states()
+    # Jev is told which file it cannot see, and never gets its contents.
+    assert '"package-lock.json"' in state
+    assert '+value = 2' in state
+    assert 'only-in-the-lockfile' not in state
+
+
+def test_a_review_without_excluded_files_names_none(history):
+    repo, base, _, head = history
+    jev, _, status = review(repo, base, head)
+    assert status == 'passed'
+    [state] = jev.overclaim_states()
+    assert 'left out' not in state
+
+
+@pytest.mark.parametrize('source,target', [('a.py', 'dist/a.py'), (None, 'image.bin')])
+def test_a_judged_file_that_cannot_be_read_still_makes_the_review_incomplete(history, source, target):
+    """Moving code into an excluded folder must not hide it, and a binary file has no text to judge."""
+    repo, base, _, _ = history
+    (repo/'b.py').write_text('other = 1\n')
+    (repo/target).parent.mkdir(exist_ok=True)
+    if source:
+        git(repo, 'checkout', '-q', base, '--', source); git(repo, 'mv', source, target)
+    else:
+        (repo/target).write_bytes(b'\0\1\2')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    jev, result, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'incomplete'
+    assert jev.overclaim_states() == []
+    assert any(r['rule'] == 'DESCRIPTION_OVERCLAIM' and r['status'] == 'not_evaluated' for r in result.coverage)

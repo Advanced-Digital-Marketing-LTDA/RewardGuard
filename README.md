@@ -155,6 +155,9 @@ rather than inferred from missing intent. Other code/content checks continue.
 A contained incremental PR interval can still establish scope relevance, but
 `DESCRIPTION_OVERCLAIM` additionally requires the complete PR interval. Work done
 in earlier commits cannot be declared missing from an incremental push diff.
+Changed files that trusted `paths.exclude` leaves out, such as lockfiles, are named to
+Jev without their contents and do not make the review incomplete. A file moved from a
+reviewed path into an excluded one still does.
 
 Scope is semantic. Supporting tests, types, validation, error handling, metadata
 and integration changes need not be named individually in the PR summary. Task
