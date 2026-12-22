@@ -391,7 +391,8 @@ def test_an_excluded_file_does_not_make_the_review_incomplete(history):
     assert {'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'} in result.coverage
     [state] = jev.overclaim_states()
     # Jev is told which file it cannot see, and never gets its contents.
-    assert '"package-lock.json"' in state and '+value = 2' in state
+    assert '"package-lock.json"' in state
+    assert '+value = 2' in state
     assert 'only-in-the-lockfile' not in state
 
 
