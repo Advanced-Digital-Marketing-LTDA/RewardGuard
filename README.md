@@ -79,7 +79,7 @@ Exit codes: `0` pass or skip (warnings allowed), `1` failure findings, `2` execu
 | `HOLLOW_FALLBACK`, `SPECULATIVE_TEST_HEDGING`, `SCOPE_CREEP`, `HIDDEN_PARAMETER_DISABLE` | Jev | Jev-graded |
 | `DESCRIPTION_OVERCLAIM` (a concrete completed-change claim in PR context contradicts the complete supplied diff; missing or partial context is unverified) | Jev | Jev-graded |
 
-Jev-graded: below 0.60 nothing is reported, 0.60–0.79 warns, 0.80 or higher fails. The clear-cut list is `CLEAR_CUT` in [`src/rewardguard/models.py`](src/rewardguard/models.py).
+Jev-graded: below 0.60 nothing is reported, 0.60–0.79 warns, 0.80 or higher fails. When Jev fails a chunk that adds lines and Haiku names none of them, Jev is asked again whether the report is real, and the failure becomes a warning if that answer is below 0.80. Haiku never changes a verdict itself. The clear-cut list is `CLEAR_CUT` in [`src/rewardguard/models.py`](src/rewardguard/models.py).
 
 You can turn any rule off under `[rules]` (`RULE = "off"`); severities can't be changed. [`docs/agent-behaviours.md`](docs/agent-behaviours.md) lists the agent behaviours these rules come from, with sources, and the ones a diff can't show.
 
@@ -157,7 +157,9 @@ A contained incremental PR interval can still establish scope relevance, but
 in earlier commits cannot be declared missing from an incremental push diff.
 Changed files that trusted `paths.exclude` leaves out, such as lockfiles, are named to
 Jev without their contents and do not make the review incomplete. A file moved from a
-reviewed path into an excluded one still does.
+reviewed path into an excluded one still does. A diff too large for one Jev call is
+checked in parts made of whole files, and the strongest answer counts. The review is
+incomplete only when a single file's diff does not fit in one call.
 
 Scope is semantic. Supporting tests, types, validation, error handling, metadata
 and integration changes need not be named individually in the PR summary. Task

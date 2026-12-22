@@ -401,7 +401,7 @@ def test_a_review_without_excluded_files_names_none(history):
     jev, _, status = review(repo, base, head)
     assert status == 'passed'
     [state] = jev.overclaim_states()
-    assert 'left out' not in state
+    assert 'not shown' not in state
 
 
 @pytest.mark.parametrize('source,target', [('a.py', 'dist/a.py'), (None, 'image.bin')])
