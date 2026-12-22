@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from . import gitops
 from .config import Config
 from .explainer import HaikuExplainer
-from .models import WARN_AT, CLEAR_CUT, FAIL, Finding, RewardGuardError, grade
+from .models import WARN, WARN_AT, CLEAR_CUT, FAIL, Finding, RewardGuardError, grade
 from .static_checks import CHECKER, CONFIG, EXCLUDED, OTHER, SOURCE, TEST, classify, find_secret
 
 EVIDENCE_NOTE = (
@@ -499,24 +499,45 @@ def _finding(cfg: Config, rule: str, p: float, message: str, **kw) -> Finding | 
 Flagged = tuple[str, list[Finding], dict[str, str], dict[int, str]]
 
 
+def _description_parts(cfg: Config, chunks: list[Chunk], description: str, left_out: list[str]) -> list[str]:
+    """The states to ask about, each showing whole files next to the description and naming the changed files it
+    does not show: those in other parts, and `left_out`, which paths.exclude keeps out of the review. A claim
+    about one of them is not taken as contradicted."""
+    files: dict[str, str] = {}
+    for c in chunks:
+        files[c.path] = files.get(c.path, "") + f"File: {c.path}\n{c.body}\n"
+
+    def state(shown: list[str]) -> str:
+        hidden = [path for path in [*files, *left_out] if path not in shown]
+        names = "".join(f"\n- {json.dumps(path)}" for path in hidden)
+        if names:
+            names = f"Changed files not shown below (names only; claims about them cannot be judged):{names}\n\n"
+        return (f"Quoted PR title and description:\n{_desc(description, _context_limit(cfg))}\n\n{names}--- diff ---\n"
+                + "".join(files[path] for path in shown))
+
+    if len(state(list(files))) <= cfg.max_state_chars:
+        return [state(list(files))]
+    parts: list[list[str]] = [[]]
+    for path in files:
+        if len(state([path])) > cfg.max_state_chars:
+            raise DiffTooLarge(path)
+        if len(state([*parts[-1], path])) > cfg.max_state_chars:
+            parts.append([])
+        parts[-1].append(path)
+    return [state(part) for part in parts]
+
+
+class DiffTooLarge(Exception):
+    """One file's diff does not fit in a Jev call next to the PR description."""
+
+
 def _description_check(cfg: Config, chunks: list[Chunk], description: str, client: JevClient,
-                       notes: list[str], left_out: list[str]) -> Flagged | None:
-    """Asks whether the PR description claims work the whole diff doesn't contain. `left_out` names the changed
-    files that paths.exclude keeps out of the review, so a claim about one of them is not taken as contradicted."""
-    desc = (description or "").strip()
-    if not desc or not chunks:
-        return None
-    body = "\n".join(f"File: {c.path}\n{c.body}" for c in chunks)
-    excluded = "".join(f"\n- {json.dumps(path)}" for path in left_out)
-    if excluded:
-        excluded = ("Changed files left out of this diff by configuration (names only; "
-                    f"claims about them cannot be judged):{excluded}\n\n")
-    state = f"Quoted PR title and description:\n{_desc(desc, _context_limit(cfg))}\n\n{excluded}--- diff ---\n{body}"
-    if len(state) > cfg.max_state_chars:
-        notes.append("The diff is too large to check the PR description against it in one Jev call; "
-                     "DESCRIPTION_OVERCLAIM was not checked")
-        return None
-    p = client.ask(state, {"overclaim": OVERCLAIM + EVIDENCE_NOTE})["overclaim"]
+                       left_out: list[str]) -> Flagged | None:
+    """Asks whether the PR description claims work the whole diff doesn't contain. A diff too large for one call is
+    asked about in parts, and the strongest answer counts."""
+    answers = [(client.ask(state, {"overclaim": OVERCLAIM + EVIDENCE_NOTE})["overclaim"], state)
+               for state in _description_parts(cfg, chunks, description.strip(), left_out)]
+    p, state = max(answers)
     f = _finding(cfg, "DESCRIPTION_OVERCLAIM", p, "Jev: " + SUMMARY["DESCRIPTION_OVERCLAIM"])
     return (state, [f], {"DESCRIPTION_OVERCLAIM": OVERCLAIM}, {}) if f else None
 
@@ -756,15 +777,15 @@ def run(repo: str, base: str, head: str, cfg: Config, changed, kinds, descriptio
                 else:
                     complete = False
             if complete:
-                before_notes = len(notes)
-                desc = _description_check(cfg, overclaim_chunks, description, client, notes, left_out)
-                coverage.append({'rule': 'DESCRIPTION_OVERCLAIM',
-                                 'status': 'not_evaluated' if len(notes) != before_notes else 'evaluated'})
+                desc = _description_check(cfg, overclaim_chunks, description, client, left_out)
+                coverage.append({'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'})
                 if desc:
                     findings.extend(desc[1])
                     flagged.append(desc)
             else:
                 gap('DESCRIPTION_OVERCLAIM', 'not every changed file has supplied textual evidence.')
+        except DiffTooLarge as error:
+            gap('DESCRIPTION_OVERCLAIM', f'the diff of {error} is too large for one Jev call.')
         except RewardGuardError as error:
             errors.append(f"Description overclaim: {error}")
 
@@ -794,4 +815,23 @@ def run(repo: str, base: str, head: str, cfg: Config, changed, kinds, descriptio
                     coverage.append({'file': f.file, 'rule': f.rule, 'status': 'evaluated',
                                      'explanation_status': 'not_evaluated', 'reason': str(error),
                                      'probability': f.probability})
+
+    for state, fs, _, anchors in flagged:
+        # The explainer can only point at added lines, so its silence counts only where there are some.
+        unexplained = [f for f in fs if anchors and f.source == 'judge' and f.severity == FAIL and f.details == []]
+        if not unexplained:
+            continue
+        try:
+            answers = client.ask(state, {f"confirm_{i}": _confirm_statement(f) + EVIDENCE_NOTE
+                                         for i, f in enumerate(unexplained)})
+        except RewardGuardError as error:
+            errors.append(f"Second question about an unexplained failure: {error}")
+            continue
+        for i, f in enumerate(unexplained):
+            p = answers[f"confirm_{i}"]
+            coverage.append({'stage': 'confirmation', 'rule': f.rule, 'file': f.file, 'status': 'evaluated',
+                             'probability': p, 'reused': bool(getattr(answers, 'reused', False))})
+            if grade(p) != FAIL:
+                f.severity = WARN
+                f.message += f"; no line explains it and Jev did not stand by it when asked again (p={p:.2f})"
     return result

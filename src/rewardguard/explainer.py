@@ -1,5 +1,6 @@
 """Claude Haiku explainer. Jev only answers yes/no; for every chunk Jev flags, Haiku reads the same diff
-and names the lines and what is wrong with them. Haiku never clears or downgrades a Jev finding.
+and names the lines and what is wrong with them. Haiku never clears or downgrades a Jev finding: when it
+names no line for a failure, Jev is asked again and decides.
 
 Runs through the `claude` CLI (`claude -p`) so it bills the Claude subscription behind
 CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`). ANTHROPIC_API_KEY is removed from the CLI's
