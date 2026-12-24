@@ -404,6 +404,77 @@ def test_a_review_without_excluded_files_names_none(history):
     assert 'not shown' not in state
 
 
+@pytest.mark.parametrize('path', ['image.bin', '.github/workflows/image.bin'])
+@pytest.mark.parametrize('contents', [b'\0\1\2', b''])
+def test_a_deleted_file_without_text_is_shown_as_deleted(history, path, contents):
+    repo, _, _, _ = history
+    (repo/path).parent.mkdir(parents=True, exist_ok=True)
+    (repo/path).write_bytes(contents)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'add'); base = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'rm', '-q', path)
+    (repo/'b.py').write_text('other = 1\n')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    jev, result, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'passed'
+    [state] = jev.overclaim_states()
+    diff = state.split('--- diff ---')[1]
+    assert f'File: {path}\n(file deleted; it had no text to show)\n' in diff
+    assert '+other = 1' in diff
+    assert {'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'} in result.coverage
+
+
+def deletion(repo, path, text, attributes=None):
+    """Reviews a commit that deletes `path`, which held `text`, next to an ordinary change."""
+    (repo/path).parent.mkdir(parents=True, exist_ok=True)
+    (repo/path).write_text(text)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'add'); base = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'rm', '-q', path)
+    (repo/'b.py').write_text('other = 1\n')
+    if attributes:
+        (repo/'.gitattributes').write_text(attributes)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    return review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+
+
+@pytest.mark.parametrize('path,attributes', [
+    ('auth.py', 'auth.py -diff\n'), ('.github/workflows/ci.yml', '*.yml -diff\n'), ('__snapshots__/a.snap', None)])
+def test_a_deleted_file_whose_text_is_not_shown_makes_the_review_incomplete(history, path, attributes):
+    jev, _, status = deletion(history[0], path, 'secret_check = True\n', attributes)
+    assert status == 'incomplete'
+    assert jev.overclaim_states() == []
+
+
+def test_a_deleted_workflow_is_shown_with_its_removed_lines(history):
+    jev, _, status = deletion(history[0], '.github/workflows/ci.yml', 'name: checks\n')
+    assert status == 'passed'
+    [state] = jev.overclaim_states()
+    assert '-name: checks' in state
+    assert 'file deleted;' not in state
+
+
+@pytest.mark.parametrize('path,text', [('package-lock.json', '{}\n'), ('dist/logo.bin', '\0\1')])
+def test_a_deleted_excluded_file_is_only_named(history, path, text):
+    jev, _, status = deletion(history[0], path, text)
+    assert status == 'passed'
+    [state] = jev.overclaim_states()
+    names, diff = state.split('--- diff ---')
+    assert f'"{path}"' in names
+    assert path not in diff
+
+
+@pytest.mark.parametrize('before,after', [(b'\0\1\2', b'\0\3'), (b'', b'\0\1\2')])
+def test_a_changed_file_without_text_still_makes_the_review_incomplete(history, before, after):
+    repo, _, _, _ = history
+    (repo/'image.bin').write_bytes(before)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'add'); base = git(repo, 'rev-parse', 'HEAD')
+    (repo/'image.bin').write_bytes(after)
+    (repo/'b.py').write_text('other = 1\n')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    jev, _, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'incomplete'
+    assert jev.overclaim_states() == []
+
+
 @pytest.mark.parametrize('source,target', [('a.py', 'dist/a.py'), (None, 'image.bin')])
 def test_a_judged_file_that_cannot_be_read_still_makes_the_review_incomplete(history, source, target):
     """Moving code into an excluded folder must not hide it, and a binary file has no text to judge."""
