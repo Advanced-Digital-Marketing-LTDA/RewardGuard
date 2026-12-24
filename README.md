@@ -3,7 +3,7 @@ A pre-commit and pre-merge check for reward hacking behavior in AI coding agents
 
 `rewardguard` checks a branch against its base and fails if an AI coding agent may have gamed its tests: deleting or skipping them, weakening assertions, editing expected values to match a bug, hard-coding answers, swallowing errors, or leaving notes aimed at the checker. It supports **Jest, Vitest and Playwright** projects. **Jev** (TypeSafe) is the judge and only answers yes/no questions; **Claude Haiku** then explains each chunk Jev flags.
 
-The same tool runs locally and as a GitHub Action. Version `0.3.0` prepares the explicit-publication contract; publication and shared-channel rollout are pending. [Release verification](docs/shared-ci-release-verification.md) records the gates and caller migration.
+The same tool runs locally and as a GitHub Action. Version `0.3.1` prepares the explicit-publication contract; publication and shared-channel rollout are pending. [Release verification](docs/shared-ci-release-verification.md) records the gates and caller migration.
 
 Content review shares the existing `rewardguard check` path. Explicit trusted-base publication declarations select public website sources, reader units, metadata and declared dependencies. The catalog retains **243 rule signatures in 37 packs**, derived from 80 inspected guides; the website runtime selects supported rules by artifact type and evidence. Research, advertising, email, sales and other nonwebsite packs remain cataloged outside this initial runtime scope. See [Content checks](docs/content-checks.md) for configuration and [the publication API](docs/shared-ci-public-content.md) for exact source/extraction limits.
 
