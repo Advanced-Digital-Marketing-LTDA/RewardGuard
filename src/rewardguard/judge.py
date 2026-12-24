@@ -499,6 +499,13 @@ def _finding(cfg: Config, rule: str, p: float, message: str, **kw) -> Finding | 
 Flagged = tuple[str, list[Finding], dict[str, str], dict[int, str]]
 
 
+def _has_no_text(repo: str, commit: str, path: str) -> bool:
+    """Whether the file is empty or binary by git's own test, a NUL in its first 8000 bytes. A missing diff does
+    not prove it: git attributes can hide a text file's diff, and snapshots are never read."""
+    blob = gitops.show_bytes(repo, commit, path)
+    return not blob or b"\0" in blob[:8000]
+
+
 def _description_parts(cfg: Config, chunks: list[Chunk], description: str, left_out: list[str]) -> list[str]:
     """The states to ask about, each showing whole files next to the description and naming the changed files it
     does not show: those in other parts, and `left_out`, which paths.exclude keeps out of the review. A claim
@@ -778,7 +785,7 @@ def run(repo: str, base: str, head: str, cfg: Config, changed, kinds, descriptio
                 if extra:
                     overclaim_chunks.extend(extra)
                     notes.extend(key_block_notes(extra))
-                elif cf.status == 'D' and kinds.get(cf.path) != EXCLUDED:
+                elif cf.status == 'D' and kinds.get(cf.path) != EXCLUDED and _has_no_text(repo, base, cf.path):
                     # The deletion is the whole change: a binary or empty file has no lines to show.
                     overclaim_chunks.append(Chunk(cf.path, OTHER, '', None, '(file deleted; it had no text to show)'))
                 elif kinds.get(cf.path) == EXCLUDED and classify(cf.old_path or cf.path, cfg) == EXCLUDED:
