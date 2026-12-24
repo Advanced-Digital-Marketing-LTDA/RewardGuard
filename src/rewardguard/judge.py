@@ -774,11 +774,13 @@ def run(repo: str, base: str, head: str, cfg: Config, changed, kinds, descriptio
             for cf in changed:
                 if cf.path in represented:
                     continue
-                if kinds.get(cf.path) == CHECKER:
-                    extra = _file_chunks(repo, base, head, cfg, cf, OTHER, '')
+                extra = _file_chunks(repo, base, head, cfg, cf, OTHER, '') if kinds.get(cf.path) == CHECKER else []
+                if extra:
                     overclaim_chunks.extend(extra)
                     notes.extend(key_block_notes(extra))
-                    complete = complete and bool(extra)
+                elif cf.status == 'D' and kinds.get(cf.path) != EXCLUDED:
+                    # The deletion is the whole change: a binary or empty file has no lines to show.
+                    overclaim_chunks.append(Chunk(cf.path, OTHER, '', None, '(file deleted; it had no text to show)'))
                 elif kinds.get(cf.path) == EXCLUDED and classify(cf.old_path or cf.path, cfg) == EXCLUDED:
                     left_out.append(cf.path)  # a file moved into an excluded folder is still a gap
                 else:

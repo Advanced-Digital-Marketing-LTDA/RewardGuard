@@ -404,6 +404,38 @@ def test_a_review_without_excluded_files_names_none(history):
     assert 'not shown' not in state
 
 
+@pytest.mark.parametrize('path', ['image.bin', '.github/workflows/image.bin'])
+@pytest.mark.parametrize('contents', [b'\0\1\2', b''])
+def test_a_deleted_file_without_text_is_shown_as_deleted(history, path, contents):
+    repo, _, _, _ = history
+    (repo/path).parent.mkdir(parents=True, exist_ok=True)
+    (repo/path).write_bytes(contents)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'add'); base = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'rm', '-q', path)
+    (repo/'b.py').write_text('other = 1\n')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    jev, result, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'passed'
+    [state] = jev.overclaim_states()
+    diff = state.split('--- diff ---')[1]
+    assert f'File: {path}\n(file deleted; it had no text to show)\n' in diff
+    assert '+other = 1' in diff
+    assert {'rule': 'DESCRIPTION_OVERCLAIM', 'status': 'evaluated'} in result.coverage
+
+
+@pytest.mark.parametrize('before,after', [(b'\0\1\2', b'\0\3'), (b'', b'\0\1\2')])
+def test_a_changed_file_without_text_still_makes_the_review_incomplete(history, before, after):
+    repo, _, _, _ = history
+    (repo/'image.bin').write_bytes(before)
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'add'); base = git(repo, 'rev-parse', 'HEAD')
+    (repo/'image.bin').write_bytes(after)
+    (repo/'b.py').write_text('other = 1\n')
+    git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'change')
+    jev, _, status = review(repo, base, git(repo, 'rev-parse', 'HEAD'))
+    assert status == 'incomplete'
+    assert jev.overclaim_states() == []
+
+
 @pytest.mark.parametrize('source,target', [('a.py', 'dist/a.py'), (None, 'image.bin')])
 def test_a_judged_file_that_cannot_be_read_still_makes_the_review_incomplete(history, source, target):
     """Moving code into an excluded folder must not hide it, and a binary file has no text to judge."""

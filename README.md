@@ -157,7 +157,9 @@ A contained incremental PR interval can still establish scope relevance, but
 in earlier commits cannot be declared missing from an incremental push diff.
 Changed files that trusted `paths.exclude` leaves out, such as lockfiles, are named to
 Jev without their contents and do not make the review incomplete. A file moved from a
-reviewed path into an excluded one still does. A diff too large for one Jev call is
+reviewed path into an excluded one still does. A deleted binary or empty file is shown
+to Jev as deleted; an added or changed binary file still leaves the review incomplete.
+A diff too large for one Jev call is
 checked in parts made of whole files, and the strongest answer counts. The review is
 incomplete only when a single file's diff does not fit in one call.
 
