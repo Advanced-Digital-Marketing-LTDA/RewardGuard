@@ -38,9 +38,9 @@ def merged(tmp_path):
     return tmp_path, commits
 
 
-def resolve(merged, monkeypatch, tmp_path_factory, base, pr_head='pr_head'):
+def resolve(merged, monkeypatch, tmp_path, base, pr_head='pr_head'):
     repo, commits = merged
-    event = tmp_path_factory.mktemp('event') / 'event.json'
+    event = tmp_path / 'event.json'
     event.write_text(json.dumps({'before': commits[base]}))
     monkeypatch.setenv('GITHUB_EVENT_PATH', str(event))
     monkeypatch.setenv('GITHUB_REPOSITORY', 'owner/repo')
@@ -51,13 +51,13 @@ def resolve(merged, monkeypatch, tmp_path_factory, base, pr_head='pr_head'):
     return context.scope_complete, context.full_pr_diff
 
 
-def test_a_merge_after_another_change_reached_main_covers_the_whole_pr(merged, monkeypatch, tmp_path_factory):
-    assert resolve(merged, monkeypatch, tmp_path_factory, 'other') == (True, True)
+def test_a_merge_after_another_change_reached_main_covers_the_whole_pr(merged, monkeypatch, tmp_path):
+    assert resolve(merged, monkeypatch, tmp_path, 'other') == (True, True)
 
 
 @pytest.mark.parametrize('base, pr_head', [
     ('first', 'pr_head'),  # starts inside the PR, not at the main commit it was merged onto
     ('other', 'first'),    # merges a different commit than the PR's head
 ])
-def test_any_other_interval_stays_partial(merged, monkeypatch, tmp_path_factory, base, pr_head):
-    assert resolve(merged, monkeypatch, tmp_path_factory, base, pr_head) == (True, False)
+def test_any_other_interval_stays_partial(merged, monkeypatch, tmp_path, base, pr_head):
+    assert resolve(merged, monkeypatch, tmp_path, base, pr_head) == (True, False)
