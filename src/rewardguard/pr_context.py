@@ -74,6 +74,12 @@ def _coverage(pr, repo: str | None, base: str | None, head: str | None,
             or not isinstance(pr_base_sha, str) or not _COMMIT.fullmatch(pr_base_sha)):
         return False, False
     try:
+        # The merge commit itself shows the complete PR against the target it was
+        # merged onto, even when that target advanced after GitHub's base SHA.
+        pr_head = pr.get("head")
+        pr_head_sha = pr_head.get("sha") if isinstance(pr_head, dict) else None
+        if gitops.parents(repo, head) == [base, pr_head_sha]:
+            return True, True
         # GitHub's base SHA is the target tip, which can advance independently.
         # Compare the selected interval with the PR's actual merge-base interval.
         comparison_base = gitops.merge_base(repo, pr_base_sha, head)

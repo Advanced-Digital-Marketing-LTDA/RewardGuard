@@ -31,6 +31,10 @@ def merge_base(repo: str, a: str, b: str) -> str:
     return git(repo, "merge-base", a, b).stdout.strip()
 
 
+def parents(repo: str, commit: str) -> list[str]:
+    return git(repo, "rev-list", "--parents", "--max-count=1", commit).stdout.split()[1:]
+
+
 def default_base(repo: str, fallback: str) -> str:
     """Find a local default-branch ref for trusted policy; fall back to the current base."""
     remote_head = git(repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", check=False)
