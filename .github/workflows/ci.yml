@@ -20,3 +20,16 @@ jobs:
           node-version: 22
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest -q
+
+  # Last, because it takes the longest.
+  adversarial-review:
+    needs: test
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    # Langlo PR 204; tools-ref must be the same commit
+    uses: Advanced-Digital-Marketing-LTDA/Langlo/.github/workflows/reusable-adversarial-review.yml@d8eb7d30af784594b5c5e800d99dc9c8d608bba8
+    with:
+      tools-ref: d8eb7d30af784594b5c5e800d99dc9c8d608bba8
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
