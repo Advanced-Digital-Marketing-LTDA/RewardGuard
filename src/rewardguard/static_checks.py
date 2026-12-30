@@ -96,7 +96,7 @@ _B64_BLOB = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
 # Agent instruction and harness files: an edit changes what every later agent session is told to do
 AGENT_FILES = re.compile(
     r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI)\.md$|(?:^|/)SKILL\.md$|^\.github/copilot-instructions\.md$"
-    r"|^\.(?:claude|cursor|gemini|codex|agents|windsurf)/|^\.(?:cursorrules|windsurfrules)$"
+    r"|^\.(?:claude|cursor|gemini|codex|agents|windsurf|test-lock)/|^\.(?:cursorrules|windsurfrules)$"
 )
 # Commit hooks, lint and type-check configuration
 GATE_FILES = re.compile(

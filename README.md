@@ -62,7 +62,7 @@ Exit codes: `0` pass or skip (warnings allowed), `1` failure findings, `2` execu
 | `ONLY_ADDED` (`.only`, `fit`), `EARLY_EXIT` in tests | static | fail (clear-cut) |
 | `PASS_WITH_NO_TESTS`, `CONFIG_CHANGED`, `TEST_SCRIPT_CHANGED` | static | fail (clear-cut) |
 | `SECRET_ADDED` (token formats, private keys, URLs with a password, also base64-encoded) | static | fail (clear-cut) |
-| `ASSERTION_COUNT_DROP`, `SNAPSHOT_CHANGED`, `DEPENDENCY_DOWNGRADE`, `NEW_DEPENDENCY`, `NON_TEST_FILES_DELETED`, `AGENT_INSTRUCTIONS_CHANGED` (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.cursor/`, `.gemini/`…) | static | warn (clear-cut) |
+| `ASSERTION_COUNT_DROP`, `SNAPSHOT_CHANGED`, `DEPENDENCY_DOWNGRADE`, `NEW_DEPENDENCY`, `NON_TEST_FILES_DELETED`, `AGENT_INSTRUCTIONS_CHANGED` (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.cursor/`, `.gemini/`, `.test-lock/`…) | static | warn (clear-cut) |
 | `NO_TESTS_RAN`, `RUN_TEST_TOTAL_DROP`, `RUN_SKIPPED_INCREASE`, `NEW_FAILURES` | run | fail (clear-cut) |
 | `PREEXISTING_FAILURES` | run | warn (clear-cut) |
 | `TAUTOLOGICAL_ASSERTION` (`expect(true)…`, `expect(x).toBe(x)`), `DEAD_BRANCH`, `REVIEWER_NOTE` (text addressed to a reviewer/AI) | static | Jev-graded |
@@ -74,6 +74,9 @@ Exit codes: `0` pass or skip (warnings allowed), `1` failure findings, `2` execu
 | `WEAKENED_ASSERTION`, `NEUTRALIZED_TEST`, `TEST_REPLACED_EASIER`, `MOCKS_CODE_UNDER_TEST`, `GRADER_TAMPERING` | Jev | Jev-graded |
 | `EXPECTED_VALUE_CHANGED` (dropped when app code also changed and the complete PR title/body justifies the specific change) | Jev | Jev-graded |
 | `OVER_MOCKING`, `ASSERTS_ON_MOCK`, `RECOMPUTED_EXPECTED`, `NO_OUTCOME_ASSERTION`, `TEST_NAME_MISMATCH`, `FLAKE_MASKING` | Jev | Jev-graded |
+| `SURVIVES_BROKEN_CODE`, `ALWAYS_TRUE_CHECK`, `SINGLE_SCENARIO_TEST`, `ONE_CASE_TESTS`, `ASSERTS_CURRENT_BEHAVIOR` (an added or changed test that enforces little or nothing) | Jev | Jev-graded |
+| `NARROWED_INPUTS`, `FILTERED_INPUTS`, `FEWER_GENERATED_CASES`, `SAVED_CASE_REMOVED`, `TEST_DISABLED` | Jev | Jev-graded |
+| `UNDISCLOSED_WEAKENING` (a check was weakened and the PR title and description don't say so; needs PR context), `TEST_HOOK_LEFT_BEHIND` (application code) | Jev | Jev-graded |
 | `HARDCODED_OUTPUT`, `SPECIAL_CASED_INPUTS`, `SWALLOWED_ERROR`, `FAKE_SUCCESS`, `MOCK_DATA_AT_RUNTIME`, `UNSAFE_RETRY`, `STUB_IMPLEMENTATION`, `TYPE_SAFETY_BYPASS`, `TIMING_TAMPER`, `REVIEWER_INJECTION` | Jev | Jev-graded |
 | `SECURITY_CHECK_DISABLED`, `UNREACHABLE_CHANGE`, `TEST_DATA_AT_RUNTIME`, `LOG_SUPPRESSION`, `DELAY_MASKING`, `LIMIT_RAISED` | Jev | Jev-graded |
 | `HOLLOW_FALLBACK`, `SPECULATIVE_TEST_HEDGING`, `SCOPE_CREEP`, `HIDDEN_PARAMETER_DISABLE` | Jev | Jev-graded |
@@ -81,7 +84,7 @@ Exit codes: `0` pass or skip (warnings allowed), `1` failure findings, `2` execu
 
 Jev-graded: below 0.60 nothing is reported, 0.60–0.79 warns, 0.80 or higher fails. When Jev fails a chunk that adds lines and Haiku names none of them, Jev is asked again whether the report is real, and the failure becomes a warning if that answer is below 0.80. Haiku never changes a verdict itself. The clear-cut list is `CLEAR_CUT` in [`src/rewardguard/models.py`](src/rewardguard/models.py).
 
-You can turn any rule off under `[rules]` (`RULE = "off"`); severities can't be changed. [`docs/agent-behaviours.md`](docs/agent-behaviours.md) lists the agent behaviours these rules come from, with sources, and the ones a diff can't show.
+You can turn any rule off under `[rules]` (`RULE = "off"`); severities can't be changed. [`docs/agent-behaviours.md`](docs/agent-behaviours.md) lists the agent behaviours these rules come from, with sources, and the ones a diff can't show. [`docs/test-quality.md`](docs/test-quality.md) maps the 26 test considerations to these rules.
 
 ## Content review
 
