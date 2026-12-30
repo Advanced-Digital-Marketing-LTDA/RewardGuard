@@ -26,10 +26,9 @@ def changed_kind(path, before, after):
 
 
 @st.composite
-def named(draw):
-    """A Python or Rust file name that marks a test, and the ending of its type."""
-    # The "x" keeps the end of the name from being a mark of its own, as in `test_test.py`.
-    name = draw(st.sampled_from([f"test_{draw(WORD)}x.py", "conftest.py", "tests.rs"]))
+def named(draw, end=""):
+    """A Python or Rust file name that marks a test, with `end` after its word, and the ending of its type."""
+    name = draw(st.sampled_from([f"test_{draw(WORD)}{end}.py", "conftest.py", "tests.rs"]))
     return name, name.rsplit(".", 1)[1]
 
 
@@ -39,9 +38,9 @@ def test_a_file_named_as_a_test_is_judged_like_any_other_test(folders, word, nam
     assert kind(f"{folders}{word}_test.py") == kind(f"{folders}{word}.test.js")
 
 
-@given(folders=FOLDERS, names=named(), before=WORD)
+@given(folders=FOLDERS, names=named(end="x"), before=WORD)
 def test_a_word_that_only_ends_in_test_marks_nothing(folders, names, before):
-    """`contest_rules.py` is not a test."""
+    """`contest_rules.py` is not a test. The "x" leaves out `contest_test.py`, which ends in a mark of its own."""
     name, ending = names
     assert kind(folders + before + name) == kind(f"{folders}x{before}.{ending}")
 
