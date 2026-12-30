@@ -74,7 +74,8 @@ def review(change, answers, description, off=()):
 
 def severity(result, rule):
     found = [f for f in result.findings if f.rule == rule]
-    assert len(found) <= 1 and all(f.file == TEST_FILE for f in found)
+    assert len(found) <= 1
+    assert all(f.file == TEST_FILE for f in found)
     return found[0].severity if found else None
 
 
@@ -112,7 +113,8 @@ def test_a_question_about_the_description_is_asked_only_next_to_one(change, key,
 
     result, jev = review(change, {}, description)
     states = [state for state, questions in jev.calls if key in questions]
-    assert states and all(description in state for state in states)
+    assert states
+    assert all(description in state for state in states)
     assert not unanswered(result)
 
     result, jev = review(change, {key: 1.0}, blank)
