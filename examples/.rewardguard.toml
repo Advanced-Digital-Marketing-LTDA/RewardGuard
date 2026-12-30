@@ -39,7 +39,7 @@ effort = "low"
 # timeout_seconds = 300
 
 # [paths]
-# test_globs = ["**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "**/test-*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,py}", "**/{test_*,*_test,conftest}.py", "**/tests.rs", "**/__tests__/**", "**/{test,tests,e2e}/**", "**/proptest-regressions/**"]
+# test_globs = ["**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "**/{test_*,*_test,conftest}.py", "**/tests.rs", "**/__tests__/**", "**/{test,tests,e2e}/**", "**/proptest-regressions/**"]
 # exclude = ["**/node_modules/**", "**/dist/**"]
 
 # Turn a rule off with "off"; severities can't be changed.

@@ -33,4 +33,4 @@ RewardGuard checks every added or changed test against the 26 considerations in 
 
 Jev-graded rules warn at 0.60 and fail at 0.80. To turn one off in a repository, set it to `"off"` under `[rules]` in `.rewardguard.toml` on the base branch.
 
-A file counts as a test when it matches `[paths] test_globs`. By default that covers `*.test.*` and `*.spec.*`, scripts named `test-*`, Python's `test_*.py`, `*_test.py` and `conftest.py`, Rust's `tests.rs`, and everything in a `test`, `tests`, `e2e` or `__tests__` folder. Tests written inside an application file, as Rust often does, are judged as application code.
+A file counts as a test when it matches `[paths] test_globs`. By default that covers `*.test.*` and `*.spec.*`, Python's `test_*.py`, `*_test.py` and `conftest.py`, Rust's `tests.rs`, and everything in a `test`, `tests`, `e2e` or `__tests__` folder. A script named `test-*` in a `scripts` folder outside `src` also counts, if it makes checks such as `assert` or `expect` before or after the change. Tests written inside an application file, as Rust often does, are judged as application code.

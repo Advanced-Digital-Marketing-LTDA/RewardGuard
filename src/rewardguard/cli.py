@@ -125,11 +125,11 @@ def check(args) -> int:
     if getattr(args, 'plan', False):
         from . import content_publications
         selected, excluded = [], []
+        kinds = {cf.path: static_checks.classify_change(repo, base, head, cf, cfg) for cf in changed}
         for cf in changed:
-            kind = static_checks.classify(cf.path, cfg)
+            kind = kinds[cf.path]
             row = {'path': cf.path, 'status': cf.status, 'kind': kind}
             (excluded if kind in {static_checks.OTHER, static_checks.CHECKER, static_checks.EXCLUDED} else selected).append(row)
-        kinds = {cf.path: static_checks.classify(cf.path, cfg) for cf in changed}
         chunks = judge.build_chunks(repo, base, head, cfg, changed, kinds, '')
         plan = {'schema_version': 1, 'status': 'planned', 'run_identity': rep.run_identity,
                 'content': content_publications.manifest(repo, base, head, cfg, changed),

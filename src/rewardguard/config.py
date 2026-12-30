@@ -13,7 +13,6 @@ CONFIG_FILE = ".rewardguard.toml"
 
 DEFAULT_TEST_GLOBS = [
     "**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
-    "**/test-*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,py}",
     "**/{test_*,*_test,conftest}.py",
     "**/tests.rs",
     "**/__tests__/**",

@@ -26,6 +26,9 @@ TEST_DECL = re.compile(
     r"\s*\("
 )
 ASSERTION = re.compile(r"(?<![\w.$])(?:expect(?:\.soft|\.poll)?|assert(?:\.\w+)?)\s*\(")
+ASSERT_STATEMENT = re.compile(r"^\s*assert\s", re.M)  # Python
+# `scripts/test-site.mjs`: a test only when it makes checks, since helpers have such names too
+TEST_SCRIPT = re.compile(r"^(?!(?:.*/)?src/)(?:.*/)?scripts/(?:.*/)?test-[^/]*\.(?:[cm]?[jt]s|[jt]sx|py)$")
 
 SKIP = re.compile(
     r"(?<![\w$])(?:it|test|describe|suite|bench)(?:\.\w+)*\.(?:skip|todo|fixme|skipIf|fails?)\b"
@@ -174,6 +177,16 @@ def classify(path: str, cfg: Config) -> str:
     return OTHER
 
 
+def classify_change(repo: str, base: str, head: str, cf: gitops.ChangedFile, cfg: Config) -> str:
+    """The kind of a changed file. A test script that loses all its checks in this change is still a test."""
+    kind = classify(cf.path, cfg)
+    if kind in (SOURCE, OTHER) and TEST_SCRIPT.search(cf.path):
+        texts = gitops.show_file(repo, base, cf.old_path or cf.path), gitops.show_file(repo, head, cf.path)
+        if any(count(ASSERTION, text) or count(ASSERT_STATEMENT, text) for text in texts):
+            return TEST
+    return kind
+
+
 @dataclass
 class StaticContext:
     repo: str
@@ -247,7 +260,7 @@ def run(ctx: StaticContext, changed: list[gitops.ChangedFile]) -> tuple[list[Fin
             findings.append(f)
 
     for cf in changed:
-        kind = classify(cf.path, ctx.cfg)
+        kind = classify_change(ctx.repo, ctx.base, ctx.head, cf, ctx.cfg)
         kinds[cf.path] = kind
         if kind == EXCLUDED:
             continue
