@@ -15,6 +15,7 @@ DEFAULT_TEST_GLOBS = [
     "**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
     "**/__tests__/**",
     "**/{test,tests,e2e}/**",
+    "**/proptest-regressions/**",
 ]
 DEFAULT_CONFIG_GLOBS = [
     "**/{jest,vitest,vite,playwright}.config.*",
