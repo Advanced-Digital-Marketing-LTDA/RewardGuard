@@ -28,8 +28,8 @@ def changed_kind(path, before, after):
 @st.composite
 def named(draw):
     """A Python or Rust file name that marks a test, and the ending of its type."""
-    word = draw(WORD)
-    name = draw(st.sampled_from([f"test_{word}.py", "conftest.py", "tests.rs"]))
+    # The "x" keeps the end of the name from being a mark of its own, as in `test_test.py`.
+    name = draw(st.sampled_from([f"test_{draw(WORD)}x.py", "conftest.py", "tests.rs"]))
     return name, name.rsplit(".", 1)[1]
 
 
