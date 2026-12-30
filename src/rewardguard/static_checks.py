@@ -27,8 +27,7 @@ TEST_DECL = re.compile(
 )
 ASSERTION = re.compile(r"(?<![\w.$])(?:expect(?:\.soft|\.poll)?|assert(?:\.\w+)?)\s*\(")
 ASSERT_STATEMENT = re.compile(r"^\s*assert\s", re.M)  # Python
-# `scripts/test-site.mjs`: a test only when it makes checks, since helpers have such names too
-TEST_SCRIPT = re.compile(r"^(?!(?:.*/)?src/)(?:.*/)?scripts/(?:.*/)?test-[^/]*\.(?:[cm]?[jt]s|[jt]sx|py)$")
+SCRIPT_TYPES = ("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "py")
 
 SKIP = re.compile(
     r"(?<![\w$])(?:it|test|describe|suite|bench)(?:\.\w+)*\.(?:skip|todo|fixme|skipIf|fails?)\b"
@@ -177,10 +176,17 @@ def classify(path: str, cfg: Config) -> str:
     return OTHER
 
 
+def _named_test_script(path: str) -> bool:
+    """`scripts/test-site.mjs`. It is a test only when it also makes checks, since helpers have such names too."""
+    *folders, name = path.split("/")
+    return ("scripts" in folders and "src" not in folders
+            and name.startswith("test-") and name.endswith(tuple(f".{ending}" for ending in SCRIPT_TYPES)))
+
+
 def classify_change(repo: str, base: str, head: str, cf: gitops.ChangedFile, cfg: Config) -> str:
     """The kind of a changed file. A test script that loses all its checks in this change is still a test."""
     kind = classify(cf.path, cfg)
-    if kind in (SOURCE, OTHER) and TEST_SCRIPT.search(cf.path):
+    if kind in (SOURCE, OTHER) and _named_test_script(cf.path):
         texts = gitops.show_file(repo, base, cf.old_path or cf.path), gitops.show_file(repo, head, cf.path)
         if any(count(ASSERTION, text) or count(ASSERT_STATEMENT, text) for text in texts):
             return TEST
